@@ -35,6 +35,7 @@ webrtc = ["aiortc==1.15.0", "av>=14"]
 triton = ["triton>=3.2"]
 share = ["gradio>=5"]
 dev = ["pytest>=8"]
+training = ["tensorboard>=2.16"]
 
 [project.scripts]
 haru-server = "haru.server:main"

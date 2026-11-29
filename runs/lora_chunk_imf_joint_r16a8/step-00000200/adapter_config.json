@@ -1,0 +1,12 @@
+{
+  "base_model": "higurashi-ai/Haru-4B",
+  "stage": "imf",
+  "sampling_guidance_scale": 1.0,
+  "head_rank": 16,
+  "head_alpha": 8.0,
+  "rank": 16,
+  "alpha": 8.0,
+  "dropout": 0.05,
+  "targets": "q_proj,k_proj,v_proj,o_proj,in_proj_qkv,out_proj,gate_proj,up_proj,down_proj",
+  "head_targets": "ffn.gate_proj,ffn.up_proj,ffn.down_proj"
+}

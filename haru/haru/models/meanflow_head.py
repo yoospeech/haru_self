@@ -100,7 +100,10 @@ class MeanFlowHead(nn.Module):
         """``z [B, D]``, projected condition ``cond [B, H]``, ``guidance [B]`` float32."""
         batch, dtype = z.shape[0], z.dtype
 
-        def scalar(value: float) -> torch.Tensor:
+        def scalar(value: float | torch.Tensor) -> torch.Tensor:
+            if torch.is_tensor(value):
+                value = value.to(device=z.device, dtype=dtype)
+                return value.expand(batch) if value.ndim == 0 else value.reshape(batch)
             return torch.full((batch,), value, device=z.device, dtype=dtype)
 
         c = cond + self.t_embed(scalar(t))

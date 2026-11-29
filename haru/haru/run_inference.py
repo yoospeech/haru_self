@@ -25,6 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--model", help="checkpoint directory")
     source.add_argument("--hf-repo", help=f"Hugging Face repository (default: {DEFAULT_REPO})")
+    parser.add_argument("--adapter", type=Path,
+                        help="LoRA adapter directory (lora.safetensors and adapter_config.json)")
     parser.add_argument("--device", help="torch device (default: cuda if available)")
     prompt = parser.add_mutually_exclusive_group()
     prompt.add_argument("--system-prompt", default="", help="character card of the model, as text")
@@ -56,6 +58,10 @@ def main(argv: list[str] | None = None) -> None:
     from .session import DuplexConfig, DuplexSession
 
     model = load_model(args.model or args.hf_repo or DEFAULT_REPO, device=args.device)
+    if args.adapter:
+        from .training.lora_train import load_adapter
+
+        model = load_adapter(model, args.adapter, device=model.device)
     frame_samples = model.config.frame_samples
     user = load_audio(args.input)
     count = max(1, -(-len(user) // frame_samples))
