@@ -68,6 +68,7 @@ inference_args=(
     --top-k "$TOP_K"
     --seed "$SEED"
     --codec-backend "$CODEC_BACKEND"
+    --response-seconds "${RESPONSE_SECONDS:-30}"
 )
 
 if [[ -n "$REFERENCE" ]]; then

@@ -3,13 +3,15 @@
     haru-inference user.wav reply.wav --system-prompt "..." --reference voice.wav
 
 The recording is fed frame by frame, exactly as in a live conversation; the
-output has the same length. ``--transcript`` writes one JSON line per frame.
+output includes a configurable silence tail for the model to finish answering.
+``--transcript`` writes one JSON line per frame.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--speak-first", action="store_true", help="the model opens the conversation")
     parser.add_argument("--stereo", action="store_true", help="write the user on the left channel and the model on the right")
     parser.add_argument("--transcript", type=Path, help="write per-frame text as JSON lines")
+    parser.add_argument("--response-seconds", type=float, default=30.0,
+                        help="continue with silent user audio after the input (default: 30 seconds)")
     codec = parser.add_argument_group("audio codec")
     codec.add_argument(
         "--codec-backend", choices=("torch", "triton", "auto"), default="torch",
@@ -54,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    if not math.isfinite(args.response_seconds) or args.response_seconds < 0:
+        raise SystemExit("--response-seconds must be finite and nonnegative")
     from .models import load_model
     from .session import DuplexConfig, DuplexSession
 
@@ -66,6 +72,9 @@ def main(argv: list[str] | None = None) -> None:
     user = load_audio(args.input)
     count = max(1, -(-len(user) // frame_samples))
     user = np.pad(user, (0, count * frame_samples - len(user)))
+    tail_count = math.ceil(args.response_seconds * SAMPLE_RATE / frame_samples)
+    # Frame 0 precedes user input; each input frame produces the next model frame.
+    output_count = 1 + count + tail_count
     system_prompt = args.system_prompt
     if args.system_prompt_file:
         system_prompt = args.system_prompt_file.read_text(encoding="utf-8").strip()
@@ -75,29 +84,32 @@ def main(argv: list[str] | None = None) -> None:
         temperature=args.temperature,
         top_k=args.top_k,
         speak_first=args.speak_first,
-        max_frames=count + 1,
+        max_frames=output_count,
         seed=args.seed,
         codec_backend=args.codec_backend,
         codec_num_stages=args.codec_num_stages,
     )
     session = DuplexSession(model, system_prompt, reference, config)
 
-    # Model frame t is heard while the user speaks frame t, and was computed from the
-    # user's frames before t: the last user frame needs no step.
+    # Consume every input frame, then keep listening to silence while answering.
     frames = [session.start()]
-    for index in range(count - 1):
+    for index in range(count):
         frames.append(session.step(user[index * frame_samples : (index + 1) * frame_samples]))
+    silence = np.zeros(frame_samples, dtype=np.float32)
+    for _ in range(tail_count):
+        frames.append(session.step(silence))
     reply = np.concatenate([frame.audio for frame in frames])
 
-    save_audio(args.output, np.stack([user, reply], axis=1) if args.stereo else reply)
+    user_output = np.pad(user, (0, len(reply) - len(user))) if args.stereo else None
+    save_audio(args.output, np.stack([user_output, reply], axis=1) if args.stereo else reply)
     text = "".join(frame.text for frame in frames).strip()
     if args.transcript:
         with args.transcript.open("w", encoding="utf-8") as file:
             for frame in frames:
                 record = {"frame": frame.index, "time": round(frame.index * frame_samples / SAMPLE_RATE, 3), "text": frame.text}
                 file.write(json.dumps(record, ensure_ascii=False) + "\n")
-    step_ms = 1000 * float(np.median([frame.seconds for frame in frames[1:]])) if count > 1 else 0.0
-    print(f"{count} frames ({count * frame_samples / SAMPLE_RATE:.1f} s), {step_ms:.1f} ms per frame -> {args.output}")
+    step_ms = 1000 * float(np.median([frame.seconds for frame in frames[1:]]))
+    print(f"{len(frames)} frames ({len(reply) / SAMPLE_RATE:.1f} s), {step_ms:.1f} ms per frame -> {args.output}")
     print(text)
 
 
