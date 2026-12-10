@@ -192,6 +192,22 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(batch['user_mask'][0].tolist(), [True, True, True, True, True, True])
         self.assertEqual(batch['loss_mask'][0].tolist(), [False, True, True, True, True, True])
 
+    def test_online_materialization_accepts_synchronized_channels(self):
+        frame = self.model.config.frame_samples
+        raw = {
+            'tokens': torch.tensor([0, 1, 1]),
+            'user_audio': torch.randn(3 * frame),
+            'model_audio': torch.randn(3 * frame),
+            'reference': None,
+            'system_prompt': '',
+            'source': 'emilia-synthetic',
+        }
+        batch = materialize_online_batch([raw], self.model, max_positions=8)
+        self.assertEqual(batch['tokens'].shape, (1, 4))
+        self.assertEqual(batch['model_latents'].shape, (1, 4, self.model.config.latent_dim))
+        self.assertTrue(torch.isfinite(batch['user_latents']).all())
+        self.assertTrue(torch.isfinite(batch['model_latents']).all())
+
     def test_collated_text_loss_matches_unpadded_examples(self):
         short = {key: value[:4].clone() for key, value in self.data.items()}
         batch = FrameCollator(self.model.config.pad_token_id, self.model.config.latent_dim)([self.data, short])
