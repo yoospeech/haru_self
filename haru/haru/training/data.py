@@ -1,4 +1,4 @@
-"""Pre-encoded and online FlexiSLM datasets for Haru training."""
+"""Pre-encoded and dataset-specific online inputs for Haru training."""
 import hashlib
 import json
 import logging
@@ -71,7 +71,11 @@ def _pad_frames(audio, frame_samples):
     return result, frames
 
 
-class FlexiSLMOnlineDataset(torch.utils.data.Dataset):
+class OnlineAudioDataset(torch.utils.data.Dataset):
+    """Marker for datasets materialized by the shared GPU codec path."""
+
+
+class FlexiSLMOnlineDataset(OnlineAudioDataset):
     """Read original FlexiSLM WAV files and construct aligned turns per epoch."""
 
     def __init__(self, source, config, tokenizer, max_positions, split='train',
@@ -180,6 +184,57 @@ class FlexiSLMOnlineDataset(torch.utils.data.Dataset):
         }
 
 
+class EmiliaDuplexOnlineDataset(OnlineAudioDataset):
+    """Read a converted EmiliaDuplex manifest and its synchronized channels."""
+
+    def __init__(self, source, config, max_positions):
+        self.source = Path(source).expanduser().resolve()
+        manifest = self.source / 'manifest.jsonl'
+        if not manifest.is_file():
+            raise ValueError(f'no manifest.jsonl in {self.source}')
+        self.rows = []
+        for line_number, line in enumerate(manifest.read_text().splitlines(), 1):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f'{manifest}:{line_number}: invalid JSON') from exc
+            if row.get('task', 'duplex') != 'duplex':
+                raise ValueError(f'{manifest}:{line_number}: expected duplex task')
+            self.rows.append((line_number, row))
+        if not self.rows:
+            raise ValueError(f'no examples in {manifest}')
+        self.config, self.max_positions = config, max_positions
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, index):
+        line_number, row = self.rows[index]
+        source = f'{self.source / "manifest.jsonl"}:{line_number}'
+        try:
+            tokens = torch.tensor(row['frame_token_ids'], dtype=torch.long)
+            user_path = self.source / row['user_audio']
+            model_path = self.source / row['model_audio']
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f'{source}: invalid online manifest row') from exc
+        n = len(tokens)
+        if n < 2 or n > self.max_positions:
+            raise ValueError(f'{source}: frame count is outside max_positions')
+        expected = n * self.config.frame_samples
+        user_audio = torch.from_numpy(load_audio(user_path, self.config.sample_rate))
+        model_audio = torch.from_numpy(load_audio(model_path, self.config.sample_rate))
+        if len(user_audio) != expected or len(model_audio) != expected:
+            raise ValueError(f'{source}: synchronized audio length does not match frame tokens')
+        return {
+            'tokens': tokens,
+            'user_audio': user_audio,
+            'model_audio': model_audio,
+            'reference': None,
+            'system_prompt': row.get('system_prompt', ''),
+            'source': source,
+        }
+
+
 class OnlineCollator:
     """Keep variable-length waveforms as a list until GPU codec extraction."""
 
@@ -193,12 +248,20 @@ def materialize_online_batch(examples, model, max_positions):
     frame = model.config.frame_samples
     users, assistants, frame_counts = [], [], []
     for raw in examples:
-        question, response = raw['question'], raw['response']
-        gap_frames = len(raw['tokens']) - raw['question_frames'] - raw['response_frames']
-        gap = torch.zeros(frame * gap_frames)
-        users.append(torch.cat((question, gap, torch.zeros_like(response))))
-        assistants.append(torch.cat((torch.zeros_like(question), gap, response)))
-        frame_counts.append(len(raw['tokens']))
+        n = len(raw['tokens'])
+        if 'user_audio' in raw:
+            user_audio, model_audio = raw['user_audio'], raw['model_audio']
+        else:
+            question, response = raw['question'], raw['response']
+            gap_frames = n - raw['question_frames'] - raw['response_frames']
+            gap = torch.zeros(frame * gap_frames)
+            user_audio = torch.cat((question, gap, torch.zeros_like(response)))
+            model_audio = torch.cat((torch.zeros_like(question), gap, response))
+        if len(user_audio) != n * frame or len(model_audio) != n * frame:
+            raise ValueError(f"{raw['source']}: audio length does not match frame tokens")
+        users.append(user_audio)
+        assistants.append(model_audio)
+        frame_counts.append(n)
 
     # Right padding is safe for the causal codec: outputs before each original
     # stream boundary do not depend on padded future samples. Two batched calls
@@ -221,7 +284,6 @@ def materialize_online_batch(examples, model, max_positions):
         p = prompt.length
         if p + n > max_positions:
             raise ValueError(f"{raw['source']} exceeds max_positions including voice reference")
-        gap_frames = n - raw['question_frames'] - raw['response_frames']
         device = model.device
         # DuplexSession always feeds both audio streams back into the model,
         # including encoded silence while the other speaker is active.  Train
@@ -288,7 +350,7 @@ def make_dataloader(dataset, config, batch_size, shuffle, num_workers=0, generat
         shuffle=shuffle if sampler is None else False,
         sampler=sampler,
         num_workers=num_workers,
-        collate_fn=(OnlineCollator() if isinstance(dataset, FlexiSLMOnlineDataset)
+        collate_fn=(OnlineCollator() if isinstance(dataset, OnlineAudioDataset)
                     else FrameCollator(config.pad_token_id, config.latent_dim)),
         generator=generator,
         pin_memory=torch.cuda.is_available(),

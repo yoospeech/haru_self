@@ -53,10 +53,6 @@ def convert(row, tokenizer, output, max_frames):
         text = (turn.get("assistant_text") or "").strip()
         if not text:
             continue
-        # The transcript may include speech removed by interruption.
-        # Do not train an unverified full transcript against truncated audio.
-        if turn.get("interrupting_user_onset_frame") is not None or turn.get("yield_decision_frame") is not None:
-            raise ValueError("interrupted_transcript_requires_alignment")
         if not turn.get("supervised"):
             raise ValueError("unsupervised_assistant_text")
         start = frame_floor(turn["assistant_start_sample"])

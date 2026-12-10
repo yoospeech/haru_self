@@ -15,8 +15,8 @@ from torch.utils.data.distributed import DistributedSampler
 from safetensors.torch import load_file, save_file
 
 from ..models.haru import HaruModel
-from .data import (FlexiSLMOnlineDataset, FrameDataset, make_dataloader,
-                   materialize_online_batch)
+from .data import (EmiliaDuplexOnlineDataset, FlexiSLMOnlineDataset,
+                   FrameDataset, make_dataloader, materialize_online_batch)
 from .lora import apply_lora, merged_model_state
 from .mixed_precision import (downcast_after_optimizer, optimizer_state_to_fp32,
                               prepare_mixed_precision, upcast_for_optimizer)
@@ -136,6 +136,8 @@ def save_checkpoint(directory, wrapper, optimizer, args, epoch, optimizer_step,
         'objective': ('imf_boundary_v_loss_alg1' if getattr(args, 'stage', 'flow') == 'imf'
                       else 'conditional_flow_matching'),
         'alignment': ('response_chunk_v1' if getattr(args, 'online_flexislm', False)
+                      else 'semantic_frame_v1'
+                      if getattr(args, 'online_emiliaduplex', False)
                       else 'preencoded_explicit_frames'),
         'training_guidance_scale': 1.0,
         'teacher_steps': getattr(args, 'teacher_steps', 16),
@@ -211,6 +213,7 @@ def main():
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--validation-data', type=Path)
     parser.add_argument('--online-flexislm', action='store_true')
+    parser.add_argument('--online-emiliaduplex', action='store_true')
     parser.add_argument('--validation-ratio', type=float, default=0.001)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--tensorboard-dir', type=Path)
@@ -278,6 +281,8 @@ def main():
     if (args.imf_p_std <= 0 or not 0 <= args.imf_fm_proportion <= 1 or
             args.imf_norm_power < 0 or args.imf_norm_eps <= 0):
         parser.error('invalid improved MeanFlow sampling/normalization options')
+    if args.online_flexislm and args.online_emiliaduplex:
+        parser.error('select only one online dataset format')
     if args.online_flexislm and args.validation_data:
         parser.error('online FlexiSLM derives validation from --data')
     if args.resume and args.flow_checkpoint:
@@ -320,6 +325,8 @@ def main():
         metadata = json.loads((initial / 'training.json').read_text())
         if args.online_flexislm and metadata.get('alignment') != 'response_chunk_v1':
             parser.error('checkpoint predates response-chunk alignment; start a fresh flow run')
+        if args.online_emiliaduplex and metadata.get('alignment') != 'semantic_frame_v1':
+            parser.error('checkpoint does not use EmiliaDuplex semantic-frame alignment')
         expected_stage = args.stage if args.resume else 'flow'
         if metadata.get('stage', 'flow') != expected_stage:
             parser.error('checkpoint stage does not match the requested transition')
@@ -381,6 +388,7 @@ def main():
     if start >= args.epochs:
         parser.error('--epochs must exceed the resumed epoch')
 
+    online = args.online_flexislm or args.online_emiliaduplex
     if args.online_flexislm:
         options = dict(source=args.data, config=model.config, tokenizer=model.tokenizer,
                        max_positions=args.max_positions,
@@ -390,6 +398,11 @@ def main():
         train_data = FlexiSLMOnlineDataset(split='train', **options)
         validation_data = (FlexiSLMOnlineDataset(split='validation', **options)
                            if args.validation_ratio else None)
+    elif args.online_emiliaduplex:
+        train_data = EmiliaDuplexOnlineDataset(args.data, model.config, args.max_positions)
+        validation_data = (EmiliaDuplexOnlineDataset(
+            args.validation_data, model.config, args.max_positions)
+            if args.validation_data else None)
     else:
         train_data = FrameDataset(args.data, model.config, args.max_positions)
         validation_data = (FrameDataset(args.validation_data, model.config, args.max_positions)
@@ -416,7 +429,7 @@ def main():
 
     def materialize(batch):
         return (materialize_online_batch(batch, model, args.max_positions)
-                if args.online_flexislm else batch)
+                if online else batch)
 
     def compute(batch, ddp=True, return_diagnostics=False):
         batch = {key: value.to(model.device, non_blocking=True) for key, value in batch.items()}
@@ -524,7 +537,7 @@ def main():
         while group := list(islice(iterator, args.accumulation)):
             batches_seen += len(group)
             optimizer.zero_grad(set_to_none=True)
-            if args.online_flexislm:
+            if online:
                 local_counts = [(sum(len(row['tokens']) for row in batch),) * 2
                                 for batch in group]
             else:
