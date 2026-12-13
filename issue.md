@@ -1,8 +1,14 @@
 # Reference audio semantics can override the current user audio
 
-## Research status: stopped
+## Research status: comparative reassessment completed
 
-This investigation is complete and no further Haru experiments are planned. The project will not use Haru because its reference-audio behavior does not satisfy the required speaker-conditioning contract.
+The initial reproduction was expanded into a 10-recording × 3-duration × 3-model comparison. The observed behavior varies substantially by model, recording, and reference length. The evidence supports reference-content influence as a real risk, but does not prove that every reference or every model fails in the same way.
+
+The expanded comparison uses ten `response.wav` recordings from `/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards`. Each recording yields 3, 10, and 30 second prefix clips; the selection and exact paths are in [`issue_sample/reassessment/manifest.json`](issue_sample/reassessment/manifest.json). The same `user_question.wav` and system prompt are used for Haru-4B, Haru-122B-A10B-Preview-NVFP4, and the local step-200 LoRA adapter. Settings are guidance scale 1.5, temperature 0.7, top-k 25, seed 42, and 30 seconds of response after the input. The source metadata does not establish unique speaker IDs, so ten different recordings do not prove ten distinct speakers. That distinction must be checked before drawing a speaker-generalization conclusion.
+
+The 122B checkpoint is the quantized preview model and runs through vLLM; the 4B base and local LoRA run through the PyTorch offline interface. A model comparison here is a comparison of those deployed variants, not an isolation of model size alone.
+
+All 90 outputs were generated. Haru-4B and the local LoRA produced no coherent, qualified answer to the cat question in this set. Haru-122B produced five such answers, all with 3- or 10-second references, but also produced reference continuations, silence, contradictory answers, and off-topic replies. The clearest answer is Haru-122B with the 10-second `00102264.response.wav` reference. See [`issue_sample/reassessment/evaluation.md`](issue_sample/reassessment/evaluation.md), [`ratings.csv`](issue_sample/reassessment/ratings.csv), and [`results.csv`](issue_sample/reassessment/results.csv) for condition-level evidence.
 
 ## Exact problem definition
 
@@ -13,7 +19,7 @@ arbitrary reference speech -> speaker identity and speaking style only
 current user audio          -> response semantics
 ```
 
-The observed Haru-4B behavior is:
+The behavior observed in the original reproduction is:
 
 ```text
 reference speech -> speaker + style + language + discourse format + semantics
@@ -22,17 +28,25 @@ current user audio -> can be semantically overridden by the reference
 
 This is not a LoRA-specific failure. It was reproduced with the official `higurashi-ai/Haru-4B` base model and no adapter. A three-second unrelated reference caused the model to answer in the reference's startup/marketing context instead of answering the current question about a cat. An explicit instruction to ignore the reference's words, topic, meaning, and factual content did not correct the behavior.
 
-Because the codec-latent reference is inserted as prior model-stream context rather than reduced to an isolated speaker representation, the current interface cannot guarantee content-independent, arbitrary voice references. Prompt wording and a shorter reference did not provide the required isolation.
+The codec-latent reference is inserted as prior model-stream context rather than reduced to an isolated speaker representation. This provides a plausible route for content influence, but the original single reference and prompt do not establish its frequency across recordings, durations, or model variants. The controlled comparison below is intended to measure those effects.
 
-### Stop decision
+### Comparative reassessment
 
-The application requires reference content to be independent from answer content. Haru-4B does not provide that guarantee, so research and integration are stopped. The files below are retained only as a reproducible record of the decision.
+The same user question and decoding settings were used with 3-, 10-, and 30-second prefixes of each source recording. The model interface differs for 122B as noted above. Exact source paths and clips are recorded in the manifest.
+
+The transcript evaluation records:
+
+- whether it answers the current user question correctly and directly;
+- whether it adopts topic, wording, or discourse structure from the reference;
+- whether the output is silence or incomplete.
+
+Voice matching and run-to-run variance were not measured. The ten recordings do not have verified distinct speaker identities. Consequently this experiment rates answer content and documents the outputs, but does not establish a speaker-conditioning success rate or a general failure probability.
 
 ## Summary
 
-Haru-4B does not follow an instruction to use `reference_audio` only for the speaker's voice and speaking style. In a base-model inference test, an unrelated three-second reference strongly influenced the semantic content of the response and overrode the current user question.
+In the original Haru-4B base-model inference test, the model did not follow an instruction to use `reference_audio` only for the speaker's voice and speaking style. An unrelated three-second reference strongly influenced the semantic content of the response and overrode the current user question.
 
-The reference therefore appears to behave as audio in-context prompting—not merely as speaker conditioning.
+The expanded comparison confirms that some references act as audio in-context prompting: outputs can copy the source's words, topic, or format. This occurs in all three deployed model variants, even though 122B answers the user question more often in this set.
 
 ## Expected behavior
 

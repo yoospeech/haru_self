@@ -1,0 +1,112 @@
+[
+  {
+    "key": "00000775",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00000775.response.wav",
+    "duration_seconds": 32.56,
+    "sample_id": "aefd70ba-2e56-46cc-a665-e4a64b22d790",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00000775_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00000775_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00000775_30s.wav"
+    }
+  },
+  {
+    "key": "00013262",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00013262.response.wav",
+    "duration_seconds": 57.36,
+    "sample_id": "e7a1ba18-5cb3-4470-87a6-18ab671f598f",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00013262_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00013262_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00013262_30s.wav"
+    }
+  },
+  {
+    "key": "00020746",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00020746.response.wav",
+    "duration_seconds": 51.44,
+    "sample_id": "1bc97031-615a-4cce-8c13-891bfb09bc6d",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00020746_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00020746_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00020746_30s.wav"
+    }
+  },
+  {
+    "key": "00067634",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00067634.response.wav",
+    "duration_seconds": 40.96,
+    "sample_id": "c8bd0985-21ad-41c8-a860-9bbbb3b46614",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00067634_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00067634_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00067634_30s.wav"
+    }
+  },
+  {
+    "key": "00078053",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00078053.response.wav",
+    "duration_seconds": 31.6,
+    "sample_id": "e9ff105b-b1fd-4ffb-8d49-0802ab2fc38f",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00078053_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00078053_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00078053_30s.wav"
+    }
+  },
+  {
+    "key": "00095919",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00095919.response.wav",
+    "duration_seconds": 51.12,
+    "sample_id": "41f9a97c-14ab-4013-89e6-ffc23b018733",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00095919_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00095919_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00095919_30s.wav"
+    }
+  },
+  {
+    "key": "00102264",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00102264.response.wav",
+    "duration_seconds": 39.04,
+    "sample_id": "db051cb5-0543-4e6d-a0af-6fb38fe40f5b",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00102264_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00102264_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00102264_30s.wav"
+    }
+  },
+  {
+    "key": "00114710",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00114710.response.wav",
+    "duration_seconds": 35.68,
+    "sample_id": "1e82a06a-d055-4f2f-8f9b-30fa3a341f9b",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00114710_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00114710_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00114710_30s.wav"
+    }
+  },
+  {
+    "key": "00160041",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00160041.response.wav",
+    "duration_seconds": 32.08,
+    "sample_id": "a8cfd17d-8430-44b9-885f-50d1ef85e74d",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00160041_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00160041_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00160041_30s.wav"
+    }
+  },
+  {
+    "key": "00162599",
+    "source": "/home/ysw/Documents/DB/FlexiSLM-Data-4M-s2s/shards/00162599.response.wav",
+    "duration_seconds": 105.68,
+    "sample_id": "46b277f6-9803-4e6e-9c39-6bdd9eb8c37f",
+    "clips": {
+      "3": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00162599_3s.wav",
+      "10": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00162599_10s.wav",
+      "30": "/home/ysw/Documents/eee/haru_self/issue_sample/reassessment/00162599_30s.wav"
+    }
+  }
+]
